@@ -1,0 +1,11 @@
+version: '3'
+
+services:
+  face-recognition:
+    build:
+      context: .
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./face_embeddings.pkl:/app/face_embeddings.pkl
+    restart: unless-stopped 

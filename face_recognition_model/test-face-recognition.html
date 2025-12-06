@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        button, input {
+            padding: 10px;
+            margin: 5px;
+        }
+        video, img {
+            margin-top: 10px;
+            max-width: 100%;
+            border: 1px solid #ddd;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            background-color: #f9f9f9;
+        }
+        #photo {
+            max-width: 400px;
+            max-height: 300px;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .info {
+            color: blue;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Face Recognition Test</h1>
+    
+    <div>
+        <label for="userId">User ID:</label>
+        <input type="text" id="userId" placeholder="Enter user ID">
+    </div>
+    
+    <div>
+        <h2>Take Photo</h2>
+        <button id="startCamera">Start Camera</button>
+        <button id="takePhoto" disabled>Take Photo</button>
+        <video id="video" width="400" height="300" autoplay></video>
+        <canvas id="canvas" width="400" height="300" style="display:none;"></canvas>
+        <div>
+            <img id="photo" style="display:none;">
+        </div>
+    </div>
+    
+    <div>
+        <h2>Actions</h2>
+        <button id="registerFace">Register Face</button>
+        <button id="verifyFace">Verify Face</button>
+        <button id="listUsers">List Users</button>
+        <button id="deleteFace">Delete Face</button>
+    </div>
+    
+    <div id="result">
+        <h2>Result</h2>
+        <pre id="resultContent"></pre>
+    </div>
+    
+    <script>
+        // DOM elements
+        const videoElement = document.getElementById('video');
+        const canvasElement = document.getElementById('canvas');
+        const photoElement = document.getElementById('photo');
+        const startCameraButton = document.getElementById('startCamera');
+        const takePhotoButton = document.getElementById('takePhoto');
+        const registerFaceButton = document.getElementById('registerFace');
+        const verifyFaceButton = document.getElementById('verifyFace');
+        const listUsersButton = document.getElementById('listUsers');
+        const deleteFaceButton = document.getElementById('deleteFace');
+        const userIdInput = document.getElementById('userId');
+        const resultContent = document.getElementById('resultContent');
+        
+        let stream = null;
+        let imageData = null;
+        
+        // Direct API endpoint to the Python service via the CORS proxy
+        const apiUrl = 'http://localhost:5001';
+        
+        // Start camera
+        startCameraButton.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                videoElement.srcObject = stream;
+                startCameraButton.disabled = true;
+                takePhotoButton.disabled = false;
+            } catch (err) {
+                console.error('Error accessing camera:', err);
+                resultContent.innerHTML = '<span class="error">Error accessing camera: ' + err.message + '</span>';
+            }
+        });
+        
+        // Take photo
+        takePhotoButton.addEventListener('click', () => {
+            const context = canvasElement.getContext('2d');
+            context.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+            imageData = canvasElement.toDataURL('image/jpeg');
+            photoElement.src = imageData;
+            photoElement.style.display = 'block';
+            resultContent.innerHTML = '<span class="success">Photo taken. Ready for registration or verification.</span>';
+        });
+        
+        // Register face
+        registerFaceButton.addEventListener('click', async () => {
+            if (!imageData) {
+                resultContent.innerHTML = '<span class="error">Please take a photo first.</span>';
+                return;
+            }
+            
+            const userId = userIdInput.value.trim();
+            if (!userId) {
+                resultContent.innerHTML = '<span class="error">Please enter a user ID.</span>';
+                return;
+            }
+            
+            try {
+                resultContent.textContent = 'Registering face...';
+                const response = await fetch(`${apiUrl}/register`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        userId: userId,
+                        image: imageData
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    resultContent.innerHTML = '<span class="success">Face registered successfully!</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                } else {
+                    resultContent.innerHTML = '<span class="error">Failed to register face:</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                }
+            } catch (err) {
+                resultContent.innerHTML = '<span class="error">Error registering face: ' + err.message + '</span>';
+            }
+        });
+        
+        // Verify face
+        verifyFaceButton.addEventListener('click', async () => {
+            if (!imageData) {
+                resultContent.innerHTML = '<span class="error">Please take a photo first.</span>';
+                return;
+            }
+            
+            const userId = userIdInput.value.trim();
+            if (!userId) {
+                resultContent.innerHTML = '<span class="error">Please enter a user ID.</span>';
+                return;
+            }
+            
+            try {
+                resultContent.textContent = 'Verifying face...';
+                const response = await fetch(`${apiUrl}/verify`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        userId: userId,
+                        image: imageData
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    if (data.isMatch) {
+                        resultContent.innerHTML = '<span class="success">Face MATCHED! Similarity: ' + (data.similarity * 100).toFixed(2) + '%</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                    } else {
+                        resultContent.innerHTML = '<span class="error">Face NOT matched. Similarity: ' + (data.similarity * 100).toFixed(2) + '%</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                    }
+                } else {
+                    resultContent.innerHTML = '<span class="error">Face verification error:</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                }
+            } catch (err) {
+                resultContent.innerHTML = '<span class="error">Error verifying face: ' + err.message + '</span>';
+            }
+        });
+        
+        // List users
+        listUsersButton.addEventListener('click', async () => {
+            try {
+                resultContent.textContent = 'Fetching users...';
+                const response = await fetch(`${apiUrl}/users`);
+                const data = await response.json();
+                if (data.success) {
+                    resultContent.innerHTML = '<span class="success">Registered users:</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                } else {
+                    resultContent.innerHTML = '<span class="error">Error listing users:</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                }
+            } catch (err) {
+                resultContent.innerHTML = '<span class="error">Error listing users: ' + err.message + '</span>';
+            }
+        });
+        
+        // Delete face
+        deleteFaceButton.addEventListener('click', async () => {
+            const userId = userIdInput.value.trim();
+            if (!userId) {
+                resultContent.innerHTML = '<span class="error">Please enter a user ID.</span>';
+                return;
+            }
+            
+            try {
+                resultContent.textContent = 'Deleting face data...';
+                const response = await fetch(`${apiUrl}/user/${userId}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    resultContent.innerHTML = '<span class="success">Face data deleted successfully!</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                } else {
+                    resultContent.innerHTML = '<span class="error">Failed to delete face data:</span><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                }
+            } catch (err) {
+                resultContent.innerHTML = '<span class="error">Error deleting face data: ' + err.message + '</span>';
+            }
+        });
+    </script>
+</body>
+</html> 

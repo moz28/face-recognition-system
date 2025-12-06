@@ -1,0 +1,61 @@
+<div class="container mt-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6 col-md-8">
+      <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+          <h4 class="mb-0">Register Face for Authentication</h4>
+        </div>
+        <div class="card-body">
+          <div class="alert alert-danger" *ngIf="error">
+            {{ error }}
+          </div>
+
+          <div class="alert alert-success" *ngIf="success">
+            {{ success }}
+          </div>
+
+          <p class="mb-4">
+            Register your face to enable face authentication. Make sure you are in a well-lit environment and look directly at the camera.
+          </p>
+
+          <div class="text-center my-3" *ngIf="!capturedImage">
+            <video #video class="w-100 mb-3" [hidden]="!stream"></video>
+            <button 
+              (click)="startCamera()" 
+              class="btn btn-outline-primary mb-3" 
+              *ngIf="!stream">
+              <i class="bi bi-camera-video"></i> Start Camera
+            </button>
+            <button 
+              (click)="captureImage()" 
+              class="btn btn-primary" 
+              *ngIf="stream && !capturedImage" 
+              [disabled]="loading">
+              <i class="bi bi-camera"></i> Capture
+            </button>
+          </div>
+
+          <div class="text-center my-3" *ngIf="capturedImage">
+            <div class="mb-3">
+              <img [src]="capturedImage" class="img-fluid border rounded" alt="Captured image">
+            </div>
+            <button (click)="retake()" class="btn btn-outline-secondary me-2">
+              <i class="bi bi-arrow-repeat"></i> Retake
+            </button>
+            <button (click)="registerFace()" class="btn btn-success" [disabled]="loading">
+              <i class="bi bi-check-circle"></i> Register Face
+            </button>
+          </div>
+
+          <canvas #canvas style="display: none;"></canvas>
+
+          <div class="d-flex justify-content-between mt-4">
+            <a routerLink="/profile" class="text-decoration-none">
+              <i class="bi bi-arrow-left"></i> Back to Profile
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div> 
